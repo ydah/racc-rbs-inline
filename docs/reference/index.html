@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Reference Guide | racc-rbs-inline</title>
+  <meta name="description" content="Inline RBS annotations and semantic value types for Racc-generated Ruby parsers.">
+  <link rel="icon" href="../gem.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header>
+  <nav aria-label="Project">
+    <a class="brand" href="../"><img src="../gem.svg" width="36" height="36" alt="">racc-rbs-inline</a>
+    <a href="https://github.com/ydah/racc-rbs-inline">GitHub <span aria-hidden="true">↗</span></a>
+  </nav>
+</header>
+<main class="manual">
+  <aside><details open><summary>On this page</summary>
+<a href="#quick-start">Quick start</a>
+<a href="#usage">Usage</a>
+<a href="#semantic-value-types">Semantic value types</a>
+<a href="#rake-integration">Rake integration</a>
+<a href="#type-checking">Type checking</a>
+<a href="#how-it-works">How it works</a>
+</details></aside>
+  <article>
+    <h1>Reference Guide</h1>
+    <p>Examples and options from the <a href="https://github.com/ydah/racc-rbs-inline#readme">racc-rbs-inline README on main</a>. Check the <a href="https://rubygems.org/gems/racc-rbs-inline">published version</a> for release availability.</p>
+<h2 id="quick-start">Quick start</h2>
+<p>Add one command after your existing Racc invocation:</p>
+<pre><code class="language-sh">bundle exec racc -o lib/parser.rb parser.y
+bundle exec racc-rbs-inline annotate lib/parser.rb
+</code></pre>
+<p>Or generate and annotate together:</p>
+<pre><code class="language-sh">bundle exec racc-rbs-inline generate parser.y -o lib/parser.rb -- --embedded --frozen
+</code></pre>
+<p>Continue with <a href="https://github.com/ydah/racc-rbs-inline#type-checking">type checking</a> to install the runtime signatures
+and choose a Steep workflow. Example grammars are available in
+<a href="https://github.com/ydah/racc-rbs-inline/blob/main/test/fixtures/sum.y">test/fixtures/sum.y</a> and
+<a href="https://github.com/ydah/racc-rbs-inline/blob/main/test/fixtures/typed_calc.y">test/fixtures/typed_calc.y</a>.</p>
+<h2 id="usage">Usage</h2>
+<p><code>-o</code> is required. Arguments after <code>--</code> are passed to Racc, which runs as a separate
+process. Racc's exit status is preserved if generation fails. For executable
+output with Racc 1.8.1, specify a path such as <code>--executable=/usr/bin/ruby</code>;
+Racc itself rejects an omitted executable path on some Ruby versions.</p>
+<pre><code class="language-sh"># Annotate several files in place.
+bundle exec racc-rbs-inline annotate lib/parser.rb lib/other_parser.rb
+
+# Print the transformed source, leaving files alone.
+bundle exec racc-rbs-inline annotate --stdout lib/parser.rb
+
+# Add semantic value types declared in the grammar.
+bundle exec racc-rbs-inline annotate lib/parser.rb --grammar parser.y
+
+# List files needing annotation; exit 1 if any need changes, otherwise 0.
+bundle exec racc-rbs-inline annotate --check lib/parser.rb
+
+# Copy runtime signatures when not using rbs collection.
+# Defaults to sig/racc/parser.rbs.
+bundle exec racc-rbs-inline sig --output sig/racc
+
+bundle exec racc-rbs-inline --help
+bundle exec racc-rbs-inline --version
+</code></pre>
+<p>Invalid Ruby, including invalid Ruby exposed when action wrappers are removed,
+is rejected before writing the annotated file. <code>annotate</code> validates every input
+before writing any of them. Repeating annotation leaves the file unchanged.</p>
+<h3>Ruby API</h3>
+<p>The library API returns source text without performing file I/O:</p>
+<pre><code class="language-ruby">require &quot;racc_rbs_inline&quot;
+
+annotated_source = RaccRbsInline.annotate(source)
+RaccRbsInline.annotated?(annotated_source) # =&gt; true
+
+# Supply grammar text to add or refresh semantic value types.
+annotated_source = RaccRbsInline.annotate(source,
+  grammar: File.read(&quot;parser.y&quot;), grammar_filename: &quot;parser.y&quot;)
+</code></pre>
+<p><code>annotated?</code> detects the <code># rbs_inline: enabled</code> comment. Without a grammar,
+files already carrying that marker are left untouched. Supplying a grammar
+validates the generated tables and refreshes reduction signatures, including
+files that already have generic annotations.</p>
+<h2 id="semantic-value-types">Semantic value types</h2>
+<p>Declare terminal and nonterminal types in grammar comments:</p>
+<pre><code class="language-ruby">class TypedCalc
+  # @racc-type NUMBER exp target : Integer
+  # @racc-type '+' '(' ')' : String
+rule
+  target: exp { result = val[0] }
+  exp: NUMBER { result = val[0] }
+     | exp '+' NUMBER { result = val[0] + val[2] }
+     | '(' exp ')' { result = val[1] }
+end
+</code></pre>
+<p><code>generate</code> and the Rake task read these declarations automatically. For an
+existing generated parser, pass <code>annotate --grammar parser.y</code>. Use the same
+Racc version that generated the parser: mismatched rule tables are rejected
+before writing. Invalid RBS types, unknown symbols, and conflicting declarations
+are also errors. Semantic type processing requires quoted grammar symbols to
+be literal strings without Ruby interpolation.</p>
+<p>Each reduction receives a tuple of the right-hand-side types and returns the
+left-hand-side type. Undeclared symbols stay <code>untyped</code>. The initial <code>result</code>
+parameter includes both the first right-hand-side type (or <code>nil</code> for an empty
+rule) and the left-hand-side type. <code>no_result_var</code> grammars receive two
+parameters instead. Racc 1.8's <code>?</code>, <code>*</code>, and <code>+</code> symbols become optional or array
+types; groups become <code>Array[untyped]</code>. Generated helper reductions and
+<code>_reduce_none</code> retain generic signatures.</p>
+<p>With the declarations above, returning <code>val[0]</code> from the parenthesized rule is
+reported as a <code>String</code>/<code>Integer</code> mismatch by both checking workflows. A runnable
+example, including token handling, is in
+<a href="https://github.com/ydah/racc-rbs-inline/blob/main/test/fixtures/typed_calc.y">test/fixtures/typed_calc.y</a>.</p>
+<h2 id="rake-integration">Rake integration</h2>
+<pre><code class="language-ruby">require &quot;racc_rbs_inline/rake_task&quot;
+
+RaccRbsInline::RakeTask.new(:parser) do |task|
+  task.grammar = &quot;parser.y&quot;
+  task.output = &quot;lib/parser.rb&quot;
+  task.options = [&quot;--embedded&quot;, &quot;--frozen&quot;]
+end
+</code></pre>
+<p><code>bundle exec rake parser</code> regenerates and annotates the output when the grammar
+is newer or the output is absent. The output is also available as a file task.</p>
+<h2 id="type-checking">Type checking</h2>
+<p>For Racc 1.8, the <code>Racc::Parser</code> runtime signatures are available from
+<a href="https://github.com/ruby/gem_rbs_collection/tree/main/gems/racc/1.8">gem_rbs_collection</a>.
+Initialize collection configuration once:</p>
+<pre><code class="language-sh">bundle exec rbs collection init
+</code></pre>
+<p>For v0.1.0, exclude build and type-checker signatures when checking your
+application's generated parser. Add these entries to <code>gems:</code> in
+<code>rbs_collection.yaml</code>:</p>
+<pre><code class="language-yaml">gems:
+  - name: racc-rbs-inline
+    ignore: true
+  - name: rbs
+    ignore: true
+  - name: rbs-inline
+    ignore: true
+  - name: steep
+    ignore: true
+</code></pre>
+<p>Then install the signatures:</p>
+<pre><code class="language-sh">bundle exec rbs collection install
+</code></pre>
+<p>If your collection lock predates Racc's registration, run
+<code>bundle exec rbs collection update</code>. Remove any copied <code>sig/racc</code> directory
+when switching to collection signatures to avoid duplicate declarations.</p>
+<p>For Racc 1.6 / 1.7, or projects without collection, copy the bundled runtime
+signatures instead:</p>
+<pre><code class="language-sh">bundle exec racc-rbs-inline sig
+</code></pre>
+<p>These signatures live in <code>data/racc</code> inside the gem and are loaded only when
+copied into your signature directory. The <code>sig</code> command remains supported.</p>
+<h3>Native inline support (Steep 2.0)</h3>
+<pre><code class="language-ruby"># Steepfile
+target :lib do
+  signature &quot;sig&quot;
+  check &quot;lib&quot;, inline: true
+end
+</code></pre>
+<pre><code class="language-sh">bundle exec steep check
+</code></pre>
+<h3>Extract signatures with rbs-inline</h3>
+<pre><code class="language-ruby"># Steepfile
+target :lib do
+  signature &quot;sig&quot;
+  check &quot;lib&quot;
+end
+</code></pre>
+<pre><code class="language-sh">bundle exec rbs-inline --output=sig/generated lib
+bundle exec steep check
+</code></pre>
+<p>Choose one workflow; do not load extracted declarations while also enabling
+native inline checking for the same parser.</p>
+<p>A complete small grammar is in <a href="https://github.com/ydah/racc-rbs-inline/blob/main/test/fixtures/sum.y">test/fixtures/sum.y</a>.
+After setting up collection configuration above, copy that grammar to
+<code>parser.y</code> in a project with the Gemfile above:</p>
+<pre><code class="language-sh">mkdir -p lib
+bundle exec racc-rbs-inline generate parser.y -o lib/parser.rb
+bundle exec rbs collection install
+# Save either Steepfile above, then run that workflow's commands.
+</code></pre>
+<p>The integration tests exercise this grammar through both workflows, including
+strict diagnostics. To enable strict diagnostics in your own target, add
+<code>configure_code_diagnostics(Steep::Diagnostic::Ruby.strict)</code>.</p>
+<h2 id="how-it-works">How it works</h2>
+<p>The annotator locates classes whose bodies assign <code>Racc_arg</code>. It unwraps their
+heredoc <code>module_eval</code> calls, then annotates ten tables, three constants, and all
+<code>_reduce_N</code> / <code>_reduce_none</code> methods. Reduction arguments and results use
+<code>untyped</code> unless grammar declarations supply semantic value types.</p>
+<p>User-written actions, <code>header</code>, <code>inner</code>, and <code>footer</code> code remain your
+responsibility to type. Existing annotations in <code>inner</code> become visible after
+unwrapping. Separate instance variable annotations from method definitions
+with a blank line:</p>
+<pre><code class="language-ruby">---- inner
+  # @rbs @tokens: Array[Array[untyped]]
+
+  #: (Array[Array[untyped]]) -&gt; void
+  def initialize(tokens)
+    @tokens = tokens
+  end
+</code></pre>
+<p><strong>Backtrace locations change:</strong> unwrapping <code>module_eval</code> means exceptions point
+to the generated <code>.rb</code> file instead of the grammar's <code>.y</code> lines, as with Racc's
+<code>--no-line-convert</code> option. Code relying on <code>__FILE__</code>, <code>__LINE__</code>, or lexical
+scope inside those wrappers should account for the same change.</p>
+<p>The implementation preserves other source bytes, including embedded runtime
+code, header/footer wrappers, encoding declarations, and line endings.</p>
+  </article>
+</main>
+<footer>
+  <a href="https://rubygems.org/gems/racc-rbs-inline">RubyGems</a>
+  <a href="https://github.com/ydah/racc-rbs-inline#readme">README</a>
+  <a href="https://github.com/ydah/racc-rbs-inline/issues">Issues</a>
+</footer>
+</body>
+</html>

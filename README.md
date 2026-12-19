@@ -1,4 +1,7 @@
-<h1 align="center">racc-rbs-inline</h1>
+<h1 align="center">
+  <a href="https://ydah.github.io/racc-rbs-inline/"><img src="docs/gem.svg" width="80" alt=""></a><br>
+  racc-rbs-inline
+</h1>
 
 <p align="center">
   <strong>Inline RBS annotations and semantic value types for Racc-generated Ruby parsers.</strong>
@@ -6,26 +9,12 @@
 
 <p align="center">
   <a href="https://rubygems.org/gems/racc-rbs-inline"><img src="https://img.shields.io/gem/v/racc-rbs-inline?style=flat-square&amp;label=gem&amp;color=319e8c&amp;logo=rubygems&amp;logoColor=white" alt="RubyGems version"></a>
-  <a href="https://rubygems.org/gems/racc-rbs-inline"><img src="https://img.shields.io/gem/dt/racc-rbs-inline?style=flat-square&amp;label=downloads&amp;color=4d69af" alt="Total RubyGems downloads"></a>
   <a href="racc-rbs-inline.gemspec"><img src="https://img.shields.io/badge/Ruby-3.2%2B-cc342d?style=flat-square&amp;logo=ruby&amp;logoColor=white" alt="Ruby &gt;= 3.2.0"></a>
   <a href="https://github.com/ydah/racc-rbs-inline/actions/workflows/main.yml"><img src="https://img.shields.io/github/actions/workflow/status/ydah/racc-rbs-inline/main.yml?style=flat-square&amp;branch=main&amp;label=CI" alt="CI status"></a>
-  <a href="LICENSE.txt"><img src="https://img.shields.io/badge/license-MIT-356aa0?style=flat-square" alt="MIT license"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/ydah/racc-rbs-inline/actions/workflows/codeql.yml"><img src="https://img.shields.io/github/actions/workflow/status/ydah/racc-rbs-inline/codeql.yml?style=flat-square&amp;branch=main&amp;label=CodeQL" alt="CodeQL status"></a>
-  <a href="https://github.com/ydah/racc-rbs-inline/actions/workflows/zizmor.yml"><img src="https://img.shields.io/github/actions/workflow/status/ydah/racc-rbs-inline/zizmor.yml?style=flat-square&amp;branch=main&amp;label=zizmor" alt="zizmor status"></a>
-  <a href="https://github.com/ydah/racc-rbs-inline/issues"><img src="https://img.shields.io/github/issues/ydah/racc-rbs-inline?style=flat-square&amp;label=issues" alt="Open issues"></a>
-  <a href="https://github.com/ydah/racc-rbs-inline/actions/workflows/lrama.yml"><img src="https://github.com/ydah/racc-rbs-inline/actions/workflows/lrama.yml/badge.svg" alt="Lrama acceptance"></a>
-</p>
-
-<p align="center">
-  <a href="#features">Features</a> ·
-  <a href="#installation">Installation</a> ·
-  <a href="#quick-start">Quick start</a> ·
-  <a href="#usage">Usage</a> ·
-  <a href="#type-checking">Type checking</a> ·
-  <a href="#development">Development</a>
+  <a href="https://ydah.github.io/racc-rbs-inline/">Website</a> · <a href="https://ydah.github.io/racc-rbs-inline/reference/">Reference Guide</a> · <a href="#features">Features</a> · <a href="#installation">Installation</a> · <a href="#quick-start">Quick start</a> · <a href="#usage">Usage</a>
 </p>
 
 ---
